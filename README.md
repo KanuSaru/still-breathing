@@ -1,5 +1,7 @@
 # still-breathing
 
+[![npm](https://img.shields.io/npm/v/still-breathing)](https://www.npmjs.com/package/still-breathing) [![tests](https://github.com/KanuSaru/still-breathing/actions/workflows/tests.yml/badge.svg)](https://github.com/KanuSaru/still-breathing/actions/workflows/tests.yml)
+
 Are the links on your site still breathing?
 
 A small link checker for personal sites, notes and docs. Point it at a built site or a folder of Markdown; it asks every outside link whether it still answers, tells you which ones died and **where each one is**, and can open a GitHub issue for you once a month.
