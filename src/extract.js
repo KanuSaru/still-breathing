@@ -7,6 +7,10 @@
 const ATTR = /\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
 const BARE = /https?:\/\/[^\s<>"'`\\^{}|“”‘’«»]+/g;
 
+// An escaped quote or angle bracket ends an address found in text: they show up when HTML
+// is written out as text, like a <script src="…"> in a code block, and never inside a URL.
+const ESCAPED_END = /&(?:quot|apos|lt|gt|#0*3[49]|#x0*2[27]|#x0*3[ce]|#0*6[02]);?/i;
+
 const entities = (s) => s.replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/&#47;/g, "/").replace(/&quot;/g, '"');
 
 /** Drops what usually isn't part of the address: closing punctuation, an unmatched bracket. */
@@ -38,7 +42,7 @@ export function extractLinks(text, opts = {}) {
     }
   } else {
     for (const m of text.matchAll(BARE)) {
-      const url = trim(m[0]);
+      const url = trim(m[0].split(ESCAPED_END)[0]);
       if (url.length > 10) out.push({ url, line: lineAt(m.index) });
     }
   }

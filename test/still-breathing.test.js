@@ -36,6 +36,11 @@ test("finds links in HTML attributes only", () => {
   ]);
 });
 
+test("stops an address in text at an escaped quote or bracket", () => {
+  const text = 'Load it: &lt;script src=&quot;https://cdn.example/lib.js&quot;&gt;&lt;/script&gt;\nOr &#39;https://b.example/x&#39;';
+  assert.deepEqual(extractLinks(text).map((l) => l.url), ["https://cdn.example/lib.js", "https://b.example/x"]);
+});
+
 test("finds links in text and trims what isn't part of them", () => {
   const md = "See [the docs](https://a.example/docs), or https://b.example/page.\nA wiki link: https://en.wikipedia.org/wiki/Neko_(software) and “https://c.example/q?x=1”!";
   assert.deepEqual(
