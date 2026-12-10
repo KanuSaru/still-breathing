@@ -24,7 +24,9 @@ function* walk(dir) {
 export function collect(targets, opts = {}) {
   const exts = new Set((opts.extensions ?? DEFAULT_EXTENSIONS).map((e) => e.replace(/^\./, "").toLowerCase()));
   const ignore = opts.ignore ?? [];
-  const skip = (url) => ignore.some((p) => (p instanceof RegExp ? p.test(url) : url.includes(p)));
+  // a g or y pattern remembers where it last matched, which would make it skip every other link
+  const matches = (p, url) => ((p.lastIndex = 0), p.test(url));
+  const skip = (url) => ignore.some((p) => (p instanceof RegExp ? matches(p, url) : url.includes(p)));
   const links = new Map();
   let files = 0;
   const read = (file) => {

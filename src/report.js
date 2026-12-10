@@ -38,7 +38,8 @@ export function markdownReport(results, links) {
     out.push("", `### ${title}`, "", note, "", "| Link | Answer | Found in |", "| --- | --- | --- |");
     for (const r of list) {
       const places = links?.get(r.url) ?? [];
-      out.push(`| ${r.url} | ${r.status ?? "—"} ${r.detail} | ${places.length ? where(places).replace(/\|/g, "\\|") : ""} |`);
+      const cell = (text) => text.replace(/\|/g, "\\|");
+      out.push(`| ${cell(r.url)} | ${r.status ?? "—"} ${r.detail} | ${places.length ? cell(where(places)) : ""} |`);
     }
   };
   table(`Dead (${dead.length})`, "These are gone. Replace or remove them.", dead);

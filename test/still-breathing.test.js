@@ -115,3 +115,17 @@ test("reads folders, remembers where links were, and reports them", async () => 
   assert.equal(fine.code, 0);
   fs.rmSync(dir, { recursive: true });
 });
+
+test("an ignore pattern with a g flag skips every match, not every other one", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sb-"));
+  fs.writeFileSync(path.join(dir, "a.md"), ["a", "b", "c", "d"].map((x) => `https://example.com/${x}`).join("\n"));
+  assert.equal(collect([dir], { ignore: [/example/g] }).links.size, 0);
+  assert.equal(collect([dir], { ignore: [/https/y] }).links.size, 0, "and with a y flag");
+  assert.equal(collect([dir], { ignore: [/example/y] }).links.size, 4, "y still only matches at the start");
+});
+
+test("a | in an address doesn't break its row in the Markdown table", () => {
+  const md = markdownReport([{ url: "https://example.com/a|b", state: "dead", status: 404, detail: "not found" }], new Map());
+  const row = md.split("\n").find((l) => l.includes("example.com"));
+  assert.equal(row, "| https://example.com/a\\|b | 404 not found |  |");
+});
