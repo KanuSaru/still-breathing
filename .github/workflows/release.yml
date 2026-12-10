@@ -1,0 +1,66 @@
+name: release
+
+# Pushing a version tag (v1.2.3) publishes that version to npm and makes a
+# GitHub release. npm trusts this workflow directly (trusted publishing), so
+# there is no npm token anywhere, and the package gets a provenance badge.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0  # needs main's history to check the tag is on it
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false  # no caches in release builds
+
+      - name: Check the tag matches package.json and is on main
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main"
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm test
+
+      # Skipped when the version is already on npm, so a failed run can be re-run.
+      - name: Publish to npm
+        run: |
+          name=$(node -p "require('./package.json').name")
+          if [ -n "$(npm view "$name@${GITHUB_REF_NAME#v}" version 2>/dev/null)" ]; then
+            echo "$name ${GITHUB_REF_NAME#v} is already on npm, skipping"
+          else
+            npm publish
+          fi
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the GitHub release
+    steps:
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
