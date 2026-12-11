@@ -6,7 +6,14 @@
 //   unsure   couldn't tell: the site blocks robots (403, 429…), timed out or had a server
 //            error. Worth a look by hand, not worth an alarm.
 
-const UA = "Mozilla/5.0 (compatible; still-breathing/1.0; +https://github.com/KanuSaru/still-breathing)";
+import fs from "node:fs";
+
+// bundled into something else, there may be no package.json beside it: then it just doesn't say
+let version = "";
+try {
+  version = "/" + JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+} catch {}
+const UA = `Mozilla/5.0 (compatible; still-breathing${version}; +https://github.com/KanuSaru/still-breathing)`;
 const DEAD = new Set([404, 410]);
 const BLOCKED = new Set([401, 403, 405, 406, 418, 429, 451, 999]);
 
@@ -95,4 +102,31 @@ export async function checkLinks(urls, opts = {}) {
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, total)) }, worker));
   return urls.filter((u, i) => urls.indexOf(u) === i).map((u) => results.get(u));
+}
+
+/**
+ * The links that work but end up somewhere else: worth updating, and when a page now
+ * sends you to the front page, often gone. Moving to https, adding or dropping www. or a
+ * trailing slash doesn't count.
+ * @param {{ url: string, state: string, finalUrl?: string }[]} results
+ * @returns {{ url: string, finalUrl: string, frontPage: boolean }[]}
+ */
+export function movedLinks(results) {
+  const parse = (u) => { try { return new URL(u); } catch { return null; } };
+  const same = (a, b) => {
+    const key = (u) => u.host.toLowerCase().replace(/^www\./, "") + (u.pathname.replace(/\/+$/, "") || "") + u.search;
+    return key(a) === key(b);
+  };
+  const out = [];
+  for (const r of results) {
+    if (r.state !== "ok" || !r.finalUrl) continue;
+    const from = parse(r.url), to = parse(r.finalUrl);
+    if (!from || !to || same(from, to)) continue;
+    // a post at /?p=123 that now lands on / is gone too
+    // (tracking tags like utm_source don't make a page)
+    const wasPage = from.pathname.replace(/\/+$/, "") !== "" || [...from.searchParams.keys()].some((k) => !/^(utm_|fbclid$|gclid$|ref$)/i.test(k));
+    out.push({ url: r.url, finalUrl: r.finalUrl, frontPage: to.pathname === "/" && !to.search && wasPage });
+  }
+  // the ones that land on a front page first: those are the likely dead ones
+  return out.sort((a, b) => Number(b.frontPage) - Number(a.frontPage));
 }
